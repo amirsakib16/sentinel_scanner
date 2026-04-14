@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>SENTINEL · CVE Code Intelligence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Syne+Mono&family=Syne:wght@400;700;800&family=JetBrains+Mono:wght@300;400;700&display=swap" rel="stylesheet"/>
+<style>
+/* ════════════════════════════════════════════════
+   DESIGN TOKENS  —  Neon Brutalism + Cyber-Noir
+════════════════════════════════════════════════ */
+:root{
+  --bg0:#03050A;--bg1:#070C15;--bg2:#0B1220;--bg3:#0F1A2E;
+  --border:#182840;--border2:#1E3050;
+  --vuln:#FF2D55;--vuln2:#FF6B35;--vuln-glow:rgba(255,45,85,.3);
+  --safe:#00FFB3;--safe2:#00D4FF;--safe-glow:rgba(0,255,179,.25);
+  --gold:#FFD60A;--gold2:#FF9F0A;
+  --blue:#0A84FF;--blue2:#5AC8FA;
+  --purple:#BF5AF2;--purple2:#FF375F;
+  --text:#D1E8FF;--muted:#3A5070;--muted2:#5A7090;
+  --font-display:'Syne',sans-serif;
+  --font-mono:'JetBrains Mono',monospace;
+  --font-accent:'Syne Mono',monospace;
+  --r:10px;--r2:16px;
+  --ease-bounce:cubic-bezier(.34,1.56,.64,1);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth;-webkit-font-smoothing:antialiased}
+body{
+  background:var(--bg0);color:var(--text);
+  font-family:var(--font-display);min-height:100vh;
+  overflow-x:hidden;cursor:default;
+}
+::selection{background:rgba(0,255,179,.25);color:#fff}
+::-webkit-scrollbar{width:4px}
+::-webkit-scrollbar-track{background:var(--bg1)}
+::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+
+/* ════════════════════════════════════════════════
+   ANIMATED BACKGROUND SYSTEM
+════════════════════════════════════════════════ */
+#cosmos{position:fixed;inset:0;z-index:0;pointer-events:none}
+.hex-grid{
+  position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.06;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='56' height='100'%3E%3Cpath d='M28 66L0 50V16L28 0l28 16v34z' fill='none' stroke='%2300FFB3' stroke-width='.5'/%3E%3Cpath d='M28 100L0 84V50l28-16 28 16v34z' fill='none' stroke='%2300FFB3' stroke-width='.5'/%3E%3C/svg%3E");
+  animation:hexDrift 30s linear infinite;
+}
+@keyframes hexDrift{to{background-position:56px 100px}}
+
+.aurora{
+  position:fixed;inset:0;z-index:0;pointer-events:none;
+  background:
+    radial-gradient(ellipse 80% 40% at 20% 0%,rgba(0,255,179,.04) 0%,transparent 70%),
+    radial-gradient(ellipse 60% 50% at 80% 100%,rgba(255,45,85,.04) 0%,transparent 70%),
+    radial-gradient(ellipse 40% 30% at 50% 50%,rgba(10,132,255,.03) 0%,transparent 70%);
+  animation:auroraShift 12s ease-in-out infinite alternate;
+}
+@keyframes auroraShift{
+  0%{opacity:.6;transform:scale(1)}
+  50%{opacity:1;transform:scale(1.05) rotate(1deg)}
+  100%{opacity:.7;transform:scale(1.02) rotate(-1deg)}
+}
+
+.scanline{
+  position:fixed;left:0;right:0;height:1px;z-index:5;
+  background:linear-gradient(90deg,transparent 0%,var(--safe) 30%,var(--blue) 70%,transparent 100%);
+  opacity:.4;pointer-events:none;
+  animation:scanDown 6s cubic-bezier(.4,0,.6,1) infinite;
+  filter:blur(0.5px);
+}
+@keyframes scanDown{
+  0%{top:-2px;opacity:0}
+  5%{opacity:.4}
+  95%{opacity:.2}
+  100%{top:100%;opacity:0}
+}
+
+/* ════════════════════════════════════════════════
+   LAYOUT
+════════════════════════════════════════════════ */
+#shell{position:relative;z-index:10;max-width:1300px;margin:0 auto;padding:0 20px 80px}
+
+/* ════════════════════════════════════════════════
+   HEADER
+════════════════════════════════════════════════ */
+.hdr{
+  padding:48px 0 36px;display:flex;align-items:flex-start;
+  justify-content:space-between;flex-wrap:wrap;gap:20px;
+  border-bottom:1px solid var(--border);margin-bottom:44px;
+}
+.hdr-brand{display:flex;flex-direction:column;gap:8px}
+.brand-row{display:flex;align-items:center;gap:14px}
+.brand-icon{
+  width:48px;height:48px;border-radius:12px;
+  background:linear-gradient(135deg,var(--safe),var(--blue));
+  display:flex;align-items:center;justify-content:center;
+  font-size:22px;flex-shrink:0;
+  box-shadow:0 0 30px rgba(0,255,179,.3);
+  animation:iconPulse 3s ease-in-out infinite;
+}
+@keyframes iconPulse{
+  0%,100%{box-shadow:0 0 20px rgba(0,255,179,.3)}
+  50%{box-shadow:0 0 40px rgba(0,255,179,.5),0 0 60px rgba(10,132,255,.2)}
+}
+.brand-name{
+  font-family:var(--font-accent);font-size:clamp(1.8rem,4vw,2.8rem);
+  font-weight:800;letter-spacing:6px;
+  background:linear-gradient(135deg,#fff 0%,var(--blue2) 50%,var(--safe) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+}
+.brand-tagline{
+  font-family:var(--font-mono);font-size:11px;color:var(--muted2);
+  letter-spacing:3px;text-transform:uppercase;padding-left:62px;
+}
+.hdr-status{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.status-pill{
+  display:inline-flex;align-items:center;gap:7px;
+  padding:7px 16px;border-radius:100px;
+  background:rgba(0,255,179,.07);border:1px solid rgba(0,255,179,.2);
+  font-family:var(--font-mono);font-size:11px;color:var(--safe);
+  letter-spacing:1.5px;
+}
+.status-dot{
+  width:7px;height:7px;border-radius:50%;background:var(--safe);
+  box-shadow:0 0 8px var(--safe);
+  animation:blink 1.4s ease-in-out infinite;
+}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+.model-info{
+  font-family:var(--font-mono);font-size:10px;color:var(--muted);
+  letter-spacing:1px;
+}
+
+/* ════════════════════════════════════════════════
+   INPUT PANEL
+════════════════════════════════════════════════ */
+.input-panel{
+  display:grid;grid-template-columns:1fr 200px;
+  gap:16px;align-items:start;margin-bottom:28px;
+}
+@media(max-width:700px){.input-panel{grid-template-columns:1fr}}
+
+.field-wrap{display:flex;flex-direction:column;gap:8px}
+.field-label{
+  font-family:var(--font-mono);font-size:11px;
+  letter-spacing:2px;text-transform:uppercase;color:var(--muted2);
+  display:flex;align-items:center;gap:8px;
+}
+.field-label span{
+  padding:2px 8px;background:rgba(255,255,255,.05);border-radius:4px;
+  border:1px solid var(--border2);
+}
+
+.code-editor-wrap{
+  position:relative;border-radius:var(--r2);overflow:hidden;
+  border:1px solid var(--border2);
+  transition:border-color .3s,box-shadow .3s;
+  background:var(--bg1);
+}
+.code-editor-wrap:focus-within{
+  border-color:rgba(0,255,179,.5);
+  box-shadow:0 0 0 3px rgba(0,255,179,.08),0 0 40px rgba(0,255,179,.05);
+}
+.editor-header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 16px;background:var(--bg2);
+  border-bottom:1px solid var(--border);
+}
+.editor-dots{display:flex;gap:6px}
+.editor-dot{
+  width:10px;height:10px;border-radius:50%;
+  transition:opacity .2s;
+}
+.d1{background:#FF5F57}.d2{background:#FFBD2E}.d3{background:#28CA41}
+.editor-lang-tag{
+  font-family:var(--font-mono);font-size:10px;color:var(--muted2);
+  letter-spacing:2px;
+}
+.line-nums{
+  position:absolute;left:0;top:46px;bottom:0;width:40px;
+  font-family:var(--font-mono);font-size:12px;
+  color:var(--muted);line-height:1.7;
+  padding:14px 0 14px 8px;pointer-events:none;
+  border-right:1px solid var(--border);
+  overflow:hidden;user-select:none;
+}
+#code-input{
+  width:100%;min-height:260px;max-height:400px;
+  background:transparent;border:none;outline:none;resize:vertical;
+  font-family:var(--font-mono);font-size:13px;
+  line-height:1.7;color:var(--text);
+  padding:14px 16px 14px 56px;
+  tab-size:2;
+}
+#code-input::placeholder{color:var(--muted);font-style:italic}
+.char-count{
+  position:absolute;bottom:8px;right:12px;
+  font-family:var(--font-mono);font-size:10px;color:var(--muted);
+}
+
+.lang-panel{display:flex;flex-direction:column;gap:8px}
+.lang-select{
+  background:var(--bg1);border:1px solid var(--border2);
+  border-radius:var(--r);padding:12px 14px;
+  font-family:var(--font-mono);font-size:13px;color:var(--text);
+  outline:none;cursor:pointer;
+  transition:border-color .2s,box-shadow .2s;
+  width:100%;
+}
+.lang-select:focus{
+  border-color:rgba(0,255,179,.5);
+  box-shadow:0 0 0 3px rgba(0,255,179,.08);
+}
+.lang-select option{background:var(--bg2)}
+
+.quick-langs{display:flex;flex-wrap:wrap;gap:6px}
+.ql-btn{
+  padding:5px 10px;border-radius:6px;font-family:var(--font-mono);
+  font-size:10px;letter-spacing:1px;cursor:pointer;
+  border:1px solid var(--border2);color:var(--muted2);
+  background:var(--bg2);transition:all .2s;text-transform:uppercase;
+}
+.ql-btn:hover{border-color:var(--blue2);color:var(--blue2);
+  background:rgba(90,200,250,.08)}
+.ql-btn.active{border-color:var(--safe);color:var(--safe);
+  background:rgba(0,255,179,.08)}
+
+/* ════════════════════════════════════════════════
+   CTA BUTTON
+════════════════════════════════════════════════ */
+.cta-row{display:flex;gap:12px;margin-bottom:40px;flex-wrap:wrap}
+#btn-scan{
+  position:relative;overflow:hidden;
+  padding:16px 40px;border-radius:var(--r);
+  font-family:var(--font-accent);font-size:14px;font-weight:700;
+  letter-spacing:3px;text-transform:uppercase;
+  background:linear-gradient(135deg,var(--safe),var(--blue));
+  color:#000;border:none;cursor:pointer;
+  transition:transform .25s var(--ease-bounce),box-shadow .25s;
+  flex:1;min-width:200px;
+}
+#btn-scan:hover{
+  transform:translateY(-3px);
+  box-shadow:0 12px 40px rgba(0,255,179,.35),0 4px 15px rgba(10,132,255,.2);
+}
+#btn-scan:active{transform:translateY(-1px)}
+#btn-scan:disabled{opacity:.4;cursor:not-allowed;transform:none;box-shadow:none}
+#btn-scan .btn-inner{display:flex;align-items:center;justify-content:center;gap:10px;position:relative;z-index:1}
+#btn-scan::before{
+  content:'';position:absolute;inset:0;
+  background:linear-gradient(135deg,transparent,rgba(255,255,255,.15),transparent);
+  transform:translateX(-100%);transition:transform .5s;
+}
+#btn-scan:hover::before{transform:translateX(100%)}
+
+#btn-clear{
+  padding:16px 24px;border-radius:var(--r);
+  font-family:var(--font-mono);font-size:12px;letter-spacing:2px;
+  background:transparent;border:1px solid var(--border2);
+  color:var(--muted2);cursor:pointer;
+  transition:all .2s;white-space:nowrap;
+}
+#btn-clear:hover{border-color:var(--vuln);color:var(--vuln);
+  background:rgba(255,45,85,.06)}
+
+/* ════════════════════════════════════════════════
+   SAMPLE SNIPPETS
+════════════════════════════════════════════════ */
+.samples-row{
+  display:flex;gap:10px;margin-bottom:40px;flex-wrap:wrap;align-items:center;
+}
+.samples-label{
+  font-family:var(--font-mono);font-size:10px;
+  color:var(--muted);letter-spacing:2px;text-transform:uppercase;
+  white-space:nowrap;
+}
+.sample-chip{
+  padding:6px 14px;border-radius:100px;font-family:var(--font-mono);
+  font-size:11px;cursor:pointer;border:1px solid;
+  transition:all .2s;letter-spacing:.5px;
+}
+.sample-chip.v{
+  border-color:rgba(255,45,85,.4);color:var(--vuln);
+  background:rgba(255,45,85,.06);
+}
+.sample-chip.v:hover{background:rgba(255,45,85,.15);box-shadow:0 0 15px var(--vuln-glow)}
+.sample-chip.s{
+  border-color:rgba(0,255,179,.4);color:var(--safe);
+  background:rgba(0,255,179,.06);
+}
+.sample-chip.s:hover{background:rgba(0,255,179,.15);box-shadow:0 0 15px var(--safe-glow)}
+
+/* ════════════════════════════════════════════════
+   LOADING
+════════════════════════════════════════════════ */
+#loading{display:none;padding:60px 20px;text-align:center}
+.spinner-system{
+  width:90px;height:90px;margin:0 auto 28px;position:relative;
+}
+.ring{
+  position:absolute;inset:0;border-radius:50%;border:2px solid transparent;
+}
+.ring1{
+  border-top-color:var(--safe);border-right-color:rgba(0,255,179,.2);
+  animation:spin 1s linear infinite;
+}
+.ring2{
+  inset:10px;border-bottom-color:var(--blue);border-left-color:rgba(10,132,255,.2);
+  animation:spin .7s linear infinite reverse;
+}
+.ring3{
+  inset:22px;border-top-color:var(--vuln);border-right-color:rgba(255,45,85,.2);
+  animation:spin 1.3s linear infinite;
+}
+.ring-core{
+  position:absolute;inset:35px;border-radius:50%;
+  background:radial-gradient(var(--safe),transparent);
+  opacity:.5;animation:corePulse 1s ease-in-out infinite alternate;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes corePulse{from{opacity:.3;transform:scale(.8)}to{opacity:.8;transform:scale(1.1)}}
+.loading-label{
+  font-family:var(--font-accent);font-size:13px;letter-spacing:3px;
+  color:var(--safe);animation:textFlicker 1.2s ease-in-out infinite alternate;
+}
+@keyframes textFlicker{from{opacity:1}to{opacity:.4}}
+.analysis-steps{
+  margin-top:20px;display:inline-flex;flex-direction:column;
+  gap:6px;text-align:left;
+}
+.astep{
+  font-family:var(--font-mono);font-size:11px;color:var(--muted);
+  padding:5px 14px;border-radius:6px;border:1px solid transparent;
+  transition:all .3s;display:flex;align-items:center;gap:8px;
+}
+.astep.active{
+  color:var(--safe);border-color:rgba(0,255,179,.3);
+  background:rgba(0,255,179,.06);
+}
+.astep.done{color:var(--muted2)}
+.astep::before{content:'○';font-size:8px}
+.astep.active::before{content:'●';color:var(--safe)}
+.astep.done::before{content:'✓';color:var(--muted2)}
+
+/* ════════════════════════════════════════════════
+   RESULTS SECTION
+════════════════════════════════════════════════ */
+#results{display:none}
+#results.revealed{
+  display:block;
+  animation:revealSlide .5s var(--ease-bounce) both;
+}
+@keyframes revealSlide{
+  from{opacity:0;transform:translateY(24px)}
+  to{opacity:1;transform:translateY(0)}
+}
+
+/* ── Verdict Banner ── */
+.verdict-banner{
+  border-radius:var(--r2);padding:36px 40px;margin-bottom:32px;
+  position:relative;overflow:hidden;
+  display:flex;align-items:center;justify-content:space-between;
+  flex-wrap:wrap;gap:24px;
+  animation:bannerIn .6s var(--ease-bounce) .1s both;
+}
+@keyframes bannerIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+.verdict-banner.vuln{
+  background:linear-gradient(135deg,rgba(255,45,85,.12) 0%,rgba(255,107,53,.06) 100%);
+  border:1px solid rgba(255,45,85,.35);
+}
+.verdict-banner.safe{
+  background:linear-gradient(135deg,rgba(0,255,179,.1) 0%,rgba(10,132,255,.05) 100%);
+  border:1px solid rgba(0,255,179,.3);
+}
+.verdict-bg-glow{
+  position:absolute;top:-50%;right:-10%;width:60%;height:200%;
+  border-radius:50%;pointer-events:none;opacity:.08;
+}
+.verdict-banner.vuln .verdict-bg-glow{background:radial-gradient(var(--vuln),transparent)}
+.verdict-banner.safe .verdict-bg-glow{background:radial-gradient(var(--safe),transparent)}
+.verdict-left{display:flex;align-items:center;gap:20px}
+.verdict-icon{
+  font-size:3.5rem;line-height:1;
+  animation:iconBounce .6s var(--ease-bounce) .3s both;
+}
+@keyframes iconBounce{from{opacity:0;transform:scale(0) rotate(-10deg)}to{opacity:1;transform:scale(1) rotate(0)}}
+.verdict-text{}
+.verdict-title{
+  font-family:var(--font-accent);font-size:clamp(1.4rem,3vw,2rem);
+  font-weight:800;letter-spacing:4px;text-transform:uppercase;
+  margin-bottom:4px;
+}
+.verdict-banner.vuln .verdict-title{color:var(--vuln)}
+.verdict-banner.safe .verdict-title{color:var(--safe)}
+.verdict-subtitle{
+  font-family:var(--font-mono);font-size:12px;color:var(--muted2);
+  letter-spacing:2px;
+}
+.verdict-right{display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+.risk-dial-wrap{text-align:center}
+.risk-dial-svg{display:block}
+.confidence-row{
+  display:flex;align-items:center;gap:8px;
+  font-family:var(--font-mono);font-size:11px;color:var(--muted2);
+}
+.conf-bar{
+  width:80px;height:5px;border-radius:100px;
+  background:rgba(255,255,255,.08);overflow:hidden;
+}
+.conf-fill{
+  height:100%;border-radius:100px;
+  background:linear-gradient(90deg,var(--safe),var(--blue2));
+  transition:width 1s var(--ease-bounce);
+}
+
+/* ── Stats Row ── */
+.stats-row{
+  display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+  gap:14px;margin-bottom:32px;
+}
+.stat-card{
+  background:var(--bg1);border:1px solid var(--border);
+  border-radius:var(--r);padding:20px 18px;
+  transition:transform .2s,box-shadow .2s;
+  animation:cardIn .4s var(--ease-bounce) both;
+  position:relative;overflow:hidden;
+}
+.stat-card:hover{transform:translateY(-3px);box-shadow:0 10px 25px rgba(0,0,0,.3)}
+.stat-card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+}
+.stat-card.v::before{background:linear-gradient(90deg,var(--vuln),var(--vuln2))}
+.stat-card.s::before{background:linear-gradient(90deg,var(--safe),var(--safe2))}
+.stat-card.b::before{background:linear-gradient(90deg,var(--blue),var(--blue2))}
+.stat-card.g::before{background:linear-gradient(90deg,var(--gold),var(--gold2))}
+@keyframes cardIn{from{opacity:0;transform:translateY(16px) scale(.95)}to{opacity:1;transform:none}}
+.stat-val{
+  font-family:var(--font-accent);font-size:1.9rem;font-weight:800;
+  margin-bottom:4px;line-height:1;
+}
+.stat-card.v .stat-val{color:var(--vuln)}
+.stat-card.s .stat-val{color:var(--safe)}
+.stat-card.b .stat-val{color:var(--blue2)}
+.stat-card.g .stat-val{color:var(--gold)}
+.stat-lbl{
+  font-family:var(--font-mono);font-size:10px;
+  color:var(--muted2);letter-spacing:1.5px;text-transform:uppercase;
+}
+
+/* ── Two-column grid ── */
+.twin-grid{
+  display:grid;grid-template-columns:1fr 1fr;
+  gap:20px;margin-bottom:24px;
+}
+@media(max-width:800px){.twin-grid{grid-template-columns:1fr}}
+
+/* ── Section Title ── */
+.sec-title{
+  font-family:var(--font-mono);font-size:10px;
+  letter-spacing:3px;text-transform:uppercase;color:var(--blue2);
+  margin-bottom:14px;display:flex;align-items:center;gap:10px;
+}
+.sec-title::after{
+  content:'';flex:1;height:1px;
+  background:linear-gradient(90deg,var(--border2),transparent);
+}
+
+/* ── Panel Base ── */
+.panel{
+  background:var(--bg1);border:1px solid var(--border);
+  border-radius:var(--r2);padding:22px;
+  transition:box-shadow .3s;
+}
+.panel:hover{box-shadow:0 0 30px rgba(10,132,255,.06)}
+
+/* ── Vulnerability Categories ── */
+.cat-list{display:flex;flex-direction:column;gap:10px}
+.cat-item{
+  display:flex;align-items:center;gap:12px;
+  padding:12px 14px;border-radius:var(--r);
+  background:var(--bg2);border:1px solid var(--border);
+  animation:catIn .4s var(--ease-bounce) both;
+  transition:border-color .2s,background .2s;
+}
+.cat-item:hover{border-color:rgba(255,45,85,.3);background:rgba(255,45,85,.04)}
+@keyframes catIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
+.cat-icon{font-size:1.3rem;width:28px;text-align:center;flex-shrink:0}
+.cat-info{flex:1}
+.cat-name{font-size:13px;font-weight:600;margin-bottom:2px}
+.cat-count{font-family:var(--font-mono);font-size:10px;color:var(--muted2)}
+.severity-badge{
+  padding:3px 8px;border-radius:4px;font-family:var(--font-mono);
+  font-size:9px;letter-spacing:1px;font-weight:700;white-space:nowrap;
+}
+.sev-CRITICAL{background:rgba(255,45,85,.2);color:var(--vuln);border:1px solid rgba(255,45,85,.3)}
+.sev-HIGH{background:rgba(255,107,53,.2);color:var(--vuln2);border:1px solid rgba(255,107,53,.3)}
+.sev-MEDIUM{background:rgba(255,214,10,.15);color:var(--gold);border:1px solid rgba(255,214,10,.3)}
+.sev-LOW{background:rgba(90,200,250,.15);color:var(--blue2);border:1px solid rgba(90,200,250,.3)}
+
+.safe-list{display:flex;flex-direction:column;gap:8px}
+.safe-item{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 14px;border-radius:var(--r);
+  background:rgba(0,255,179,.05);border:1px solid rgba(0,255,179,.15);
+  animation:safeIn .4s var(--ease-bounce) both;
+}
+@keyframes safeIn{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:none}}
+.safe-item-icon{font-size:1.1rem;width:24px;text-align:center}
+.safe-item-name{font-size:13px;color:var(--safe);flex:1}
+.safe-item-count{font-family:var(--font-mono);font-size:11px;color:var(--muted2)}
+
+/* ── Feature Heatmap ── */
+.feat-table-wrap{overflow-x:auto}
+.feat-table{width:100%;border-collapse:collapse}
+.feat-table th{
+  font-family:var(--font-mono);font-size:9px;
+  letter-spacing:2px;text-transform:uppercase;color:var(--muted);
+  padding:8px 12px;text-align:left;border-bottom:1px solid var(--border);
+  white-space:nowrap;
+}
+.feat-table td{
+  padding:8px 12px;vertical-align:middle;
+  border-bottom:1px solid rgba(24,40,64,.5);
+  font-family:var(--font-mono);font-size:12px;
+}
+.feat-table tr:hover td{background:rgba(10,132,255,.04)}
+.feat-table tr:last-child td{border-bottom:none}
+.token-cell{
+  color:var(--text);max-width:180px;overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap;
+}
+.tfidf-bar-cell{min-width:120px}
+.tfidf-bar-wrap{
+  display:flex;align-items:center;gap:8px;
+}
+.tfidf-track{
+  flex:1;height:5px;border-radius:100px;
+  background:rgba(255,255,255,.06);overflow:hidden;
+}
+.tfidf-fill{
+  height:100%;border-radius:100px;
+  transition:width .8s var(--ease-bounce);
+}
+.tfidf-fill.vuln{background:linear-gradient(90deg,var(--vuln2),var(--vuln))}
+.tfidf-fill.safe{background:linear-gradient(90deg,var(--safe2),var(--safe))}
+.tfidf-fill.neutral{background:linear-gradient(90deg,var(--blue),var(--blue2))}
+.tfidf-num{
+  font-size:11px;min-width:36px;text-align:right;color:var(--muted2);
+}
+.signal-dot{
+  width:7px;height:7px;border-radius:50%;flex-shrink:0;
+}
+.signal-dot.vuln{background:var(--vuln);box-shadow:0 0 6px var(--vuln)}
+.signal-dot.safe{background:var(--safe);box-shadow:0 0 6px var(--safe)}
+.signal-dot.neutral{background:var(--blue2)}
+
+/* ── Radar chart ── */
+.radar-wrap{
+  display:flex;align-items:center;justify-content:center;
+  padding:10px 0;
+}
+
+/* ── Raw Metrics ── */
+.metrics-grid{
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));
+  gap:10px;
+}
+.metric-item{
+  background:var(--bg2);border:1px solid var(--border);
+  border-radius:var(--r);padding:12px 14px;
+  transition:border-color .2s;
+}
+.metric-item:hover{border-color:var(--border2)}
+.metric-name{
+  font-family:var(--font-mono);font-size:9px;
+  color:var(--muted);letter-spacing:1px;text-transform:uppercase;
+  margin-bottom:6px;
+}
+.metric-val{
+  font-family:var(--font-accent);font-size:1.3rem;font-weight:700;
+  color:var(--text);
+}
+.metric-val.red{color:var(--vuln)}
+.metric-val.grn{color:var(--safe)}
+.metric-val.blu{color:var(--blue2)}
+
+/* ── No-findings message ── */
+.empty-state{
+  text-align:center;padding:32px;
+  font-family:var(--font-mono);font-size:12px;color:var(--muted);
+}
+
+/* ── Full-width panel ── */
+.full-panel{margin-bottom:20px}
+
+/* ════════════════════════════════════════════════
+   TOAST
+════════════════════════════════════════════════ */
+.toast{
+  position:fixed;bottom:28px;right:28px;z-index:9999;
+  background:var(--bg2);border:1px solid var(--border2);
+  border-radius:12px;padding:14px 22px;
+  font-family:var(--font-mono);font-size:12px;letter-spacing:.5px;
+  display:flex;align-items:center;gap:10px;
+  transform:translateY(80px);opacity:0;
+  transition:all .4s var(--ease-bounce);
+  max-width:380px;pointer-events:none;
+}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.ok{border-color:rgba(0,255,179,.4);color:var(--safe)}
+.toast.err{border-color:rgba(255,45,85,.4);color:var(--vuln)}
+
+/* ════════════════════════════════════════════════
+   RESPONSIVE
+════════════════════════════════════════════════ */
+@media(max-width:600px){
+  .hdr{flex-direction:column;gap:16px}
+  .hdr-status{align-items:flex-start}
+  .verdict-banner{flex-direction:column}
+  .verdict-right{align-items:flex-start}
+  #shell{padding:0 14px 60px}
+  .cta-row{flex-direction:column}
+  #btn-scan,#btn-clear{width:100%}
+}
+</style>
+</head>
+<body>
+
+<!-- ── Animated BG ── -->
+<canvas id="cosmos"></canvas>
+<div class="hex-grid"></div>
+<div class="aurora"></div>
+<div class="scanline"></div>
+
+<div id="shell">
+
+  <!-- ── Header ── -->
+  <header class="hdr">
+    <div class="hdr-brand">
+      <div class="brand-row">
+        <div class="brand-icon">🛡</div>
+        <div class="brand-name">SENTINEL</div>
+      </div>
+      <div class="brand-tagline">CVE Code Intelligence · Powered by TF-IDF + Security Heuristics</div>
+    </div>
+    <div class="hdr-status">
+      <div class="status-pill">
+        <div class="status-dot"></div>
+        <span>SYSTEM ONLINE</span>
+      </div>
+      <div class="model-info" id="model-info">LOADING MODEL…</div>
+    </div>
+  </header>
+
+  <!-- ── Sample Snippets ── -->
+  <div class="samples-row">
+    <span class="samples-label">Quick load →</span>
+    <button class="sample-chip v" data-sample="vuln_c">Buffer Overflow (C)</button>
+    <button class="sample-chip v" data-sample="vuln_php">SQL Injection (PHP)</button>
+    <button class="sample-chip v" data-sample="vuln_java">Weak Crypto (Java)</button>
+    <button class="sample-chip s" data-sample="safe_py">Safe Query (Python)</button>
+    <button class="sample-chip s" data-sample="safe_java">Safe Auth (Java)</button>
+  </div>
+
+  <!-- ── Input Panel ── -->
+  <div class="input-panel">
+    <div class="field-wrap">
+      <label class="field-label">Source Code <span>PASTE OR TYPE</span></label>
+      <div class="code-editor-wrap">
+        <div class="editor-header">
+          <div class="editor-dots">
+            <div class="editor-dot d1"></div>
+            <div class="editor-dot d2"></div>
+            <div class="editor-dot d3"></div>
+          </div>
+          <div class="editor-lang-tag" id="editor-lang-tag">AWAITING INPUT</div>
+        </div>
+        <div class="line-nums" id="line-nums">1<br>2<br>3<br>4<br>5<br>6<br>7<br>8<br>9<br>10</div>
+        <textarea id="code-input" placeholder="Paste your code here…&#10;&#10;e.g.  void copyData(char *src) {&#10;       char buf[64];&#10;       strcpy(buf, src);  // ← vulnerable!&#10;      }"></textarea>
+        <div class="char-count" id="char-count">0 / 50 000</div>
+      </div>
+    </div>
+
+    <div class="lang-panel">
+      <div class="field-wrap">
+        <label class="field-label">Language</label>
+        <select id="lang-select" class="lang-select">
+          <option value="">Auto-detect</option>
+          <option value="c">C</option>
+          <option value="cpp">C++</option>
+          <option value="java">Java</option>
+          <option value="python">Python</option>
+          <option value="php">PHP</option>
+          <option value="javascript">JavaScript</option>
+          <option value="go">Go</option>
+          <option value="rust">Rust</option>
+          <option value="ruby">Ruby</option>
+          <option value="sh">Shell/Bash</option>
+          <option value="html">HTML</option>
+          <option value="h">C Header</option>
+        </select>
+      </div>
+      <div class="field-label">Quick select</div>
+      <div class="quick-langs">
+        <button class="ql-btn" data-lang="c">C</button>
+        <button class="ql-btn" data-lang="cpp">C++</button>
+        <button class="ql-btn" data-lang="java">Java</button>
+        <button class="ql-btn" data-lang="python">Py</button>
+        <button class="ql-btn" data-lang="php">PHP</button>
+        <button class="ql-btn" data-lang="javascript">JS</button>
+        <button class="ql-btn" data-lang="go">Go</button>
+        <button class="ql-btn" data-lang="rust">Rust</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── CTA ── -->
+  <div class="cta-row">
+    <button id="btn-scan" disabled>
+      <span class="btn-inner">&nbsp; ANALYZE VULNERABILITY</span>
+    </button>
+    <button id="btn-clear">✕ &nbsp; CLEAR</button>
+  </div>
+
+  <!-- ── Loading ── -->
+  <div id="loading">
+    <div class="spinner-system">
+      <div class="ring ring1"></div>
+      <div class="ring ring2"></div>
+      <div class="ring ring3"></div>
+      <div class="ring-core"></div>
+    </div>
+    <div class="loading-label" id="loading-label">INITIALIZING SCANNER…</div>
+    <div class="analysis-steps">
+      <div class="astep" id="as1">Tokenizing source code</div>
+      <div class="astep" id="as2">Applying TF-IDF vectorization</div>
+      <div class="astep" id="as3">Running security heuristics</div>
+      <div class="astep" id="as4">Computing risk score</div>
+      <div class="astep" id="as5">Generating intelligence report</div>
+    </div>
+  </div>
+
+  <!-- ── Results ── -->
+  <div id="results">
+
+    <!-- Verdict Banner -->
+    <div class="verdict-banner" id="verdict-banner">
+      <div class="verdict-bg-glow"></div>
+      <div class="verdict-left">
+        <div class="verdict-icon" id="verdict-icon">⚠️</div>
+        <div class="verdict-text">
+          <div class="verdict-title" id="verdict-title">ANALYZING…</div>
+          <div class="verdict-subtitle" id="verdict-subtitle"></div>
+        </div>
+      </div>
+      <div class="verdict-right">
+        <div class="risk-dial-wrap">
+          <svg class="risk-dial-svg" width="120" height="120" viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,.06)" stroke-width="8"/>
+            <circle id="dial-ring" cx="60" cy="60" r="50" fill="none"
+              stroke-width="8" stroke-linecap="round"
+              stroke-dasharray="314" stroke-dashoffset="314"
+              transform="rotate(-90 60 60)"
+              style="transition:stroke-dashoffset 1.2s cubic-bezier(.34,1.56,.64,1);"/>
+            <text x="60" y="55" text-anchor="middle"
+              font-family="'Syne Mono',monospace" font-size="24" font-weight="800"
+              fill="white" id="dial-num">0</text>
+            <text x="60" y="72" text-anchor="middle"
+              font-family="'JetBrains Mono',monospace" font-size="9"
+              fill="rgba(255,255,255,.4)" letter-spacing="2">RISK</text>
+          </svg>
+        </div>
+        <div class="confidence-row">
+          <span>CONFIDENCE</span>
+          <div class="conf-bar"><div class="conf-fill" id="conf-fill" style="width:0%"></div></div>
+          <span id="conf-val">0%</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stat cards -->
+    <div class="stats-row" id="stats-row"></div>
+
+    <!-- Twin grid: categories + safe indicators -->
+    <div class="twin-grid">
+      <div class="panel" id="panel-cats">
+        <div class="sec-title">Vulnerability Categories</div>
+        <div class="cat-list" id="cat-list"></div>
+      </div>
+      <div class="panel" id="panel-safe">
+        <div class="sec-title">Security Safeguards</div>
+        <div class="safe-list" id="safe-list"></div>
+      </div>
+    </div>
+
+    <!-- TF-IDF Feature Activations -->
+    <div class="panel full-panel">
+      <div class="sec-title">TF-IDF Feature Activations <span style="color:var(--muted);font-size:9px;letter-spacing:1px">(TOP 15 FROM 4 000-DIM VECTOR)</span></div>
+      <div class="feat-table-wrap">
+        <table class="feat-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Token / N-gram</th>
+              <th>Signal</th>
+              <th>TF-IDF Weight</th>
+              <th>IDF</th>
+            </tr>
+          </thead>
+          <tbody id="feat-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Radar + Raw Metrics -->
+    <div class="twin-grid">
+      <div class="panel">
+        <div class="sec-title">Attack Surface Radar</div>
+        <div class="radar-wrap">
+          <canvas id="radar-canvas" width="260" height="260"></canvas>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="sec-title">Code Metrics</div>
+        <div class="metrics-grid" id="metrics-grid"></div>
+      </div>
+    </div>
+
+  </div><!-- /results -->
+
+</div><!-- /shell -->
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+/* ════════════════════════════════════════════════
+   PARTICLE CANVAS
+════════════════════════════════════════════════ */
+(function initCosmos(){
+  const cv = document.getElementById('cosmos');
+  const cx = cv.getContext('2d');
+  let W,H;
+  const resize = () => { W=cv.width=innerWidth; H=cv.height=innerHeight; };
+  resize(); window.addEventListener('resize',resize);
+
+  const N = 60;
+  const pts = Array.from({length:N}, () => ({
+    x:Math.random()*W, y:Math.random()*H,
+    vx:(Math.random()-.5)*.25, vy:(Math.random()-.5)*.25,
+    r:Math.random()*1.2+.4,
+    hue: Math.random()>0.6 ? 160 : (Math.random()>0.5 ? 210 : 330)
+  }));
+
+  // Mouse repulsion
+  let mx=-1000, my=-1000;
+  document.addEventListener('mousemove', e => { mx=e.clientX; my=e.clientY; });
+
+  function frame(){
+    cx.clearRect(0,0,W,H);
+    for(let i=0;i<N;i++){
+      const p=pts[i];
+      // repulsion
+      const dx=p.x-mx, dy=p.y-my;
+      const d=Math.sqrt(dx*dx+dy*dy);
+      if(d<100){ const f=.3/d; p.vx+=dx*f; p.vy+=dy*f; }
+      // velocity cap
+      const spd=Math.sqrt(p.vx*p.vx+p.vy*p.vy);
+      if(spd>1.2){p.vx=p.vx/spd*1.2; p.vy=p.vy/spd*1.2;}
+      p.x+=p.vx; p.y+=p.vy;
+      if(p.x<0||p.x>W) p.vx*=-1;
+      if(p.y<0||p.y>H) p.vy*=-1;
+      // connections
+      for(let j=i+1;j<N;j++){
+        const q=pts[j];
+        const ex=p.x-q.x, ey=p.y-q.y;
+        const ed=Math.sqrt(ex*ex+ey*ey);
+        if(ed<110){
+          const alpha=(1-ed/110)*0.12;
+          cx.beginPath();
+          cx.strokeStyle=`hsla(${p.hue},100%,65%,${alpha})`;
+          cx.lineWidth=.7;
+          cx.moveTo(p.x,p.y); cx.lineTo(q.x,q.y);
+          cx.stroke();
+        }
+      }
+      // dot
+      cx.beginPath();
+      cx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      cx.fillStyle=`hsla(${p.hue},100%,72%,.55)`;
+      cx.fill();
+    }
+    requestAnimationFrame(frame);
+  }
+  frame();
+})();
+
+/* ════════════════════════════════════════════════
+   SAMPLE DATA
+════════════════════════════════════════════════ */
+const SAMPLES = {
+  vuln_c: {
+    lang:'c',
+    code:`void processUserInput(char *userInput, int size) {
+    char localBuf[128];
+    strcpy(localBuf, userInput);  // No bounds check!
+    sprintf(localBuf, "Processing: %s", userInput);
+    
+    if (size > 0) {
+        char *heap = malloc(size);
+        system(userInput);  // Command injection!
+    }
+    printf(userInput);  // Format string vulnerability
+}`
+  },
+  vuln_php: {
+    lang:'php',
+    code:`<?php
+// Vulnerable PHP: SQL injection + XSS + RCE
+$id = $_GET['id'];
+$name = $_POST['username'];
+
+// SQL Injection
+$query = "SELECT * FROM users WHERE id=" . $id;
+$result = mysql_query($query);
+
+// Stored XSS
+echo "<h1>Hello " . $name . "</h1>";
+
+// Remote Code Execution
+eval($_POST['cmd']);
+
+// Path Traversal
+include($_GET['file'] . ".php");
+?>`
+  },
+  vuln_java: {
+    lang:'java',
+    code:`import java.security.*;
+import javax.crypto.*;
+
+public class WeakCrypto {
+    // Vulnerable: uses weak DES/ECB + hardcoded key
+    private static final String SECRET_KEY = "password123";
+    
+    public static String encrypt(String data) throws Exception {
+        Cipher cipher = Cipher.getInstance("DES/ECB/PKCS5Padding");
+        byte[] hash = MessageDigest.getInstance("MD5").digest(
+            SECRET_KEY.getBytes()
+        );
+        // Insecure random seed
+        SecureRandom rng = new SecureRandom(new byte[]{1,2,3,4});
+        return Base64.getEncoder().encodeToString(cipher.doFinal(data.getBytes()));
+    }
+    
+    public KeyPair generateKey(int strength) throws Exception {
+        DSAParametersGenerator gen = new DSAParametersGenerator();
+        gen.init(512, 10, new SecureRandom());  // 512-bit DSA is too weak
+        return null;
+    }
+}`
+  },
+  safe_py: {
+    lang:'python',
+    code:`import hashlib, hmac, secrets
+from cryptography.fernet import Fernet
+
+class SecureDB:
+    def get_user(self, user_id: int):
+        # Parameterized query — prevents SQL injection
+        cursor.execute(
+            "SELECT * FROM users WHERE id = %s",
+            (user_id,)
+        )
+        return cursor.fetchone()
+
+    def verify_password(self, stored_hash: str, provided: str) -> bool:
+        # constant-time comparison prevents timing attacks
+        computed = hashlib.sha256(provided.encode()).hexdigest()
+        return hmac.compare_digest(stored_hash, computed)
+
+    def generate_token(self) -> str:
+        # Cryptographically secure random token
+        return secrets.token_urlsafe(32)
+
+    def encrypt(self, data: bytes) -> bytes:
+        key = Fernet.generate_key()  # AES-128-CBC + HMAC-SHA256
+        return Fernet(key).encrypt(data)`
+  },
+  safe_java: {
+    lang:'java',
+    code:`import java.security.*;
+import javax.crypto.*;
+import java.util.Arrays;
+
+public class SecureAuth {
+    private static final int PBKDF2_ITERATIONS = 310_000;
+    
+    public String hashPassword(char[] password, byte[] salt)
+            throws NoSuchAlgorithmException, InvalidKeySpecException {
+        // Secure: PBKDF2 with high iteration count
+        SecretKeyFactory skf = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
+        PBEKeySpec spec = new PBEKeySpec(password, salt, PBKDF2_ITERATIONS, 256);
+        byte[] hash = skf.generateSecret(spec).getEncoded();
+        Arrays.fill(password, '\0');  // Clear sensitive data
+        return Base64.getEncoder().encodeToString(hash);
+    }
+    
+    public boolean verifyToken(String token, String expected) {
+        // constant-time comparison — prevents timing attacks
+        return MessageDigest.isEqual(
+            token.getBytes(), expected.getBytes()
+        );
+    }
+    
+    public String safeQuery(Connection conn, String userId) throws SQLException {
+        PreparedStatement stmt = conn.prepareStatement(
+            "SELECT * FROM users WHERE id = ?"  // Parameterized!
+        );
+        stmt.setString(1, userId);
+        return stmt.executeQuery().getString("name");
+    }
+}`
+  }
+};
+
+/* ════════════════════════════════════════════════
+   DOM REFERENCES
+════════════════════════════════════════════════ */
+const codeInput   = document.getElementById('code-input');
+const langSelect  = document.getElementById('lang-select');
+const btnScan     = document.getElementById('btn-scan');
+const btnClear    = document.getElementById('btn-clear');
+const charCount   = document.getElementById('char-count');
+const lineNums    = document.getElementById('line-nums');
+const editorTag   = document.getElementById('editor-lang-tag');
+const loadingEl   = document.getElementById('loading');
+const resultsEl   = document.getElementById('results');
+const toast       = document.getElementById('toast');
+
+/* ════════════════════════════════════════════════
+   MODEL STATUS
+════════════════════════════════════════════════ */
+fetch('/health').then(r=>r.json()).then(d=>{
+  document.getElementById('model-info').textContent =
+    `TF-IDF MODEL · ${d.features.toLocaleString()} FEATURES · READY`;
+}).catch(()=>{
+  document.getElementById('model-info').textContent = 'MODEL STATUS UNKNOWN';
+});
+
+/* ════════════════════════════════════════════════
+   EDITOR UTILITIES
+════════════════════════════════════════════════ */
+function updateEditor(){
+  const code = codeInput.value;
+  const lines = code.split('\n').length;
+  // line numbers
+  lineNums.innerHTML = Array.from({length:Math.max(lines,10)},(_,i)=>i+1).join('<br>');
+  // char count
+  charCount.textContent = `${code.length.toLocaleString()} / 50 000`;
+  if(code.length > 45000) charCount.style.color='var(--vuln)';
+  else charCount.style.color='var(--muted)';
+  // enable scan
+  btnScan.disabled = code.trim().length < 5;
+  // editor tag
+  const lang = langSelect.value;
+  editorTag.textContent = lang ? lang.toUpperCase() : 'PLAINTEXT';
+}
+codeInput.addEventListener('input', updateEditor);
+langSelect.addEventListener('change', updateEditor);
+
+// Tab key in textarea
+codeInput.addEventListener('keydown', e => {
+  if(e.key==='Tab'){
+    e.preventDefault();
+    const s=codeInput.selectionStart, end=codeInput.selectionEnd;
+    codeInput.value = codeInput.value.substring(0,s)+'  '+codeInput.value.substring(end);
+    codeInput.selectionStart = codeInput.selectionEnd = s+2;
+    updateEditor();
+  }
+});
+
+// Quick lang buttons
+document.querySelectorAll('.ql-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const lang = btn.dataset.lang;
+    langSelect.value = lang;
+    document.querySelectorAll('.ql-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    updateEditor();
+  });
+});
+
+// Sample chips
+document.querySelectorAll('.sample-chip').forEach(chip=>{
+  chip.addEventListener('click',()=>{
+    const s = SAMPLES[chip.dataset.sample];
+    if(!s) return;
+    codeInput.value = s.code;
+    langSelect.value = s.lang;
+    document.querySelectorAll('.ql-btn').forEach(b=>{
+      b.classList.toggle('active', b.dataset.lang===s.lang);
+    });
+    updateEditor();
+    codeInput.focus();
+    showToast(`Loaded: ${chip.textContent.trim()}`, 'ok');
+  });
+});
+
+// Clear
+btnClear.addEventListener('click', ()=>{
+  codeInput.value=''; langSelect.value='';
+  document.querySelectorAll('.ql-btn').forEach(b=>b.classList.remove('active'));
+  updateEditor();
+  resultsEl.classList.remove('revealed');
+  resultsEl.style.display='none';
+  loadingEl.style.display='none';
+  showToast('Cleared','ok');
+});
+
+/* ════════════════════════════════════════════════
+   SCAN LOGIC
+════════════════════════════════════════════════ */
+let stepTimer = null;
+const STEP_MSGS=['TOKENIZING CODE…','VECTORIZING (4 000-DIM)…',
+                 'RUNNING HEURISTICS…','COMPUTING RISK SCORE…','BUILDING REPORT…'];
+
+async function runScan(){
+  if(!codeInput.value.trim()) return;
+  // Show loading
+  loadingEl.style.display='block';
+  resultsEl.classList.remove('revealed');
+  resultsEl.style.display='none';
+  btnScan.disabled = true;
+  // Animate steps
+  const stepEls = ['as1','as2','as3','as4','as5'].map(id=>document.getElementById(id));
+  stepEls.forEach(el=>{ el.classList.remove('active','done'); });
+  let si=0;
+  function nextStep(){
+    if(si<stepEls.length){
+      if(si>0) stepEls[si-1].classList.replace('active','done');
+      stepEls[si].classList.add('active');
+      document.getElementById('loading-label').textContent = STEP_MSGS[si]||'ANALYZING…';
+      si++; stepTimer = setTimeout(nextStep, 500);
+    }
+  }
+  nextStep();
+
+  try{
+    const res = await fetch('/analyze',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        code: codeInput.value,
+        language: langSelect.value
+      })
+    });
+    const data = await res.json();
+    clearTimeout(stepTimer);
+    stepEls.forEach(el=>el.classList.remove('active','done'));
+    if(data.error){ showToast('Error: '+data.error,'err'); resetLoading(); return; }
+    renderResults(data);
+  } catch(e){
+    clearTimeout(stepTimer);
+    showToast('Network error: '+e.message,'err');
+    resetLoading();
+  }
+}
+
+function resetLoading(){
+  loadingEl.style.display='none';
+  btnScan.disabled = codeInput.value.trim().length < 5;
+}
+
+btnScan.addEventListener('click', runScan);
+codeInput.addEventListener('keydown', e=>{
+  if((e.ctrlKey||e.metaKey) && e.key==='Enter') runScan();
+});
+
+/* ════════════════════════════════════════════════
+   RENDER RESULTS
+════════════════════════════════════════════════ */
+function renderResults(d){
+  loadingEl.style.display='none';
+  resultsEl.style.display='block';
+  resultsEl.classList.add('revealed');
+  btnScan.disabled = false;
+
+  const isVuln = d.label === 'vulnerable';
+
+  // ── Verdict Banner ──────────────────────────────────────────────────────
+  const banner = document.getElementById('verdict-banner');
+  banner.className = 'verdict-banner ' + (isVuln ? 'vuln' : 'safe');
+  document.getElementById('verdict-icon').textContent = isVuln ? '⚠️' : '✅';
+  document.getElementById('verdict-title').textContent =
+    isVuln ? 'VULNERABLE CODE DETECTED' : 'CODE APPEARS SAFE';
+  document.getElementById('verdict-subtitle').textContent =
+    `Language: ${d.language.toUpperCase()} · Lang Risk Multiplier: ${d.lang_multiplier}×`;
+
+  // Dial
+  const dialRing  = document.getElementById('dial-ring');
+  const dialNum   = document.getElementById('dial-num');
+  const circumference = 314;
+  const riskColor = d.risk_score >= 70 ? 'var(--vuln)' :
+                    d.risk_score >= 40 ? 'var(--gold)' : 'var(--safe)';
+  dialRing.style.stroke = riskColor;
+  setTimeout(()=>{
+    const offset = circumference - (d.risk_score / 100 * circumference);
+    dialRing.style.strokeDashoffset = offset;
+  }, 200);
+  // Count-up animation
+  let cur=0; const tgt=d.risk_score;
+  const t = setInterval(()=>{
+    cur = Math.min(cur+2, tgt);
+    dialNum.textContent = cur;
+    if(cur>=tgt) clearInterval(t);
+  }, 20);
+  dialNum.setAttribute('fill', riskColor);
+
+  // Confidence bar
+  setTimeout(()=>{
+    document.getElementById('conf-fill').style.width = d.confidence+'%';
+  }, 400);
+  document.getElementById('conf-val').textContent = d.confidence.toFixed(1)+'%';
+
+  // ── Stat Cards ──────────────────────────────────────────────────────────
+  const statsRow = document.getElementById('stats-row');
+  statsRow.innerHTML='';
+  const cards = [
+    {cls:'v', val:d.risk_score, label:'Risk Score', suffix:''},
+    {cls:'b', val:d.nonzero_features, label:'Active Features', suffix:''},
+    {cls:'g', val:d.token_count, label:'Tokens', suffix:''},
+    {cls: isVuln?'v':'s', val:d.categories ? d.categories.length : 0, label:'CVE Categories', suffix:''},
+    {cls:'s', val:d.safe_indicators ? d.safe_indicators.length : 0, label:'Safeguards', suffix:''},
+    {cls:'b', val:d.feature_dim.toLocaleString(), label:'Feature Dims', suffix:'', raw:true},
+  ];
+  cards.forEach((c,i)=>{
+    const div=document.createElement('div');
+    div.className=`stat-card ${c.cls}`;
+    div.style.animationDelay=`${i*0.06}s`;
+    div.innerHTML=`<div class="stat-val">${c.raw ? c.val : c.val.toLocaleString()}${c.suffix}</div>
+      <div class="stat-lbl">${c.label}</div>`;
+    statsRow.appendChild(div);
+  });
+
+  // ── Vulnerability Categories ─────────────────────────────────────────────
+  const catList = document.getElementById('cat-list');
+  catList.innerHTML='';
+  if(d.categories && d.categories.length){
+    d.categories.forEach((cat,i)=>{
+      const div=document.createElement('div');
+      div.className='cat-item';
+      div.style.animationDelay=`${i*0.06}s`;
+      div.innerHTML=`
+        <div class="cat-icon">${cat.icon}</div>
+        <div class="cat-info">
+          <div class="cat-name">${cat.name}</div>
+          <div class="cat-count">${cat.count} occurrence${cat.count>1?'s':''} detected</div>
+        </div>
+        <span class="severity-badge sev-${cat.severity}">${cat.severity}</span>`;
+      catList.appendChild(div);
+    });
+  } else {
+    catList.innerHTML='<div class="empty-state">✓ No vulnerability patterns detected</div>';
+  }
+
+  // ── Safe Indicators ──────────────────────────────────────────────────────
+  const safeList = document.getElementById('safe-list');
+  safeList.innerHTML='';
+  if(d.safe_indicators && d.safe_indicators.length){
+    d.safe_indicators.forEach((si,i)=>{
+      const div=document.createElement('div');
+      div.className='safe-item';
+      div.style.animationDelay=`${i*0.06}s`;
+      div.innerHTML=`
+        <div class="safe-item-icon">${si.icon}</div>
+        <div class="safe-item-name">${si.name}</div>
+        <div class="safe-item-count">×${si.count}</div>`;
+      safeList.appendChild(div);
+    });
+  } else {
+    safeList.innerHTML='<div class="empty-state" style="color:var(--muted)">No safeguards detected</div>';
+  }
+
+  // ── TF-IDF Feature Table ─────────────────────────────────────────────────
+  const tbody = document.getElementById('feat-tbody');
+  tbody.innerHTML='';
+  const topN = (d.top_features || []).slice(0,15);
+  const maxTf = topN.length ? Math.max(...topN.map(f=>f.tfidf)) : 1;
+  topN.forEach((ft,i)=>{
+    const pct = Math.round(ft.tfidf/maxTf*100);
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td style="color:var(--muted);width:30px">${i+1}</td>
+      <td class="token-cell">${escHtml(ft.token)}</td>
+      <td><div style="display:flex;align-items:center;gap:6px">
+        <div class="signal-dot ${ft.signal}"></div>
+        <span style="font-size:10px;color:var(--muted2)">${ft.signal.toUpperCase()}</span>
+      </div></td>
+      <td class="tfidf-bar-cell">
+        <div class="tfidf-bar-wrap">
+          <div class="tfidf-track">
+            <div class="tfidf-fill ${ft.signal}" style="width:0%" data-pct="${pct}"></div>
+          </div>
+          <span class="tfidf-num">${ft.tfidf.toFixed(3)}</span>
+        </div>
+      </td>
+      <td style="color:var(--muted2)">${ft.idf.toFixed(2)}</td>`;
+    tbody.appendChild(tr);
+  });
+  // Animate bars
+  setTimeout(()=>{
+    document.querySelectorAll('.tfidf-fill').forEach(el=>{
+      el.style.width = el.dataset.pct+'%';
+    });
+  }, 200);
+
+  // ── Radar Chart ──────────────────────────────────────────────────────────
+  drawRadar(d);
+
+  // ── Code Metrics ─────────────────────────────────────────────────────────
+  const mg = document.getElementById('metrics-grid');
+  mg.innerHTML='';
+  const sf = d.sec_features || {};
+  const metDefs = [
+    {n:'Code Length',  v:sf.code_length, cls:'blu'},
+    {n:'Tokens',       v:sf.token_count, cls:'blu'},
+    {n:'Unique Tokens',v:sf.unique_tokens, cls:'blu'},
+    {n:'TTR',          v:(sf.ttr||0).toFixed(3), cls:'blu'},
+    {n:'String Literals', v:sf.string_literals, cls:'blu'},
+    {n:'Numeric Literals', v:sf.numeric_literals, cls:'blu'},
+    {n:'Comment Ratio', v:sf.comment_ratio, cls:'blu'},
+    {n:'Spec Chars',   v:sf.special_chars, cls:'blu'},
+  ];
+  metDefs.forEach((m,i)=>{
+    const d2=document.createElement('div');
+    d2.className='metric-item';
+    d2.style.animationDelay=`${i*0.04}s`;
+    d2.innerHTML=`<div class="metric-name">${m.n}</div>
+      <div class="metric-val ${m.cls}">${m.v}</div>`;
+    mg.appendChild(d2);
+  });
+
+  showToast(`Analysis complete — ${d.label.toUpperCase()} (${d.risk_score}/100)`,
+            isVuln ? 'err' : 'ok');
+
+  // Scroll to results
+  setTimeout(()=>{ resultsEl.scrollIntoView({behavior:'smooth',block:'start'}); }, 200);
+}
+
+/* ════════════════════════════════════════════════
+   RADAR CHART (canvas)
+════════════════════════════════════════════════ */
+function drawRadar(d){
+  const cv = document.getElementById('radar-canvas');
+  const ctx = cv.getContext('2d');
+  const W=cv.width, H=cv.height;
+  ctx.clearRect(0,0,W,H);
+
+  const sf = d.sec_features || {};
+  const axes = [
+    {label:'Buffer',     val:Math.min((sf.unsafe_buffer_ops||0)/3,1)},
+    {label:'Injection',  val:Math.min((sf.command_injection||0)/3,1)},
+    {label:'SQL',        val:Math.min((sf.sql_injection||0)/3,1)},
+    {label:'Secrets',    val:Math.min((sf.hardcoded_secret||0)/2,1)},
+    {label:'Crypto',     val:Math.min((sf.weak_crypto||0)/3,1)},
+    {label:'Input',      val:Math.min((sf.user_input_raw||0)/4,1)},
+    {label:'Memory',     val:Math.min((sf.memory_issues||0)/4,1)},
+    {label:'Path',       val:Math.min((sf.path_traversal||0)/2,1)},
+  ];
+  const N=axes.length, cx=W/2, cy=H/2, R=90;
+
+  // Grid rings
+  [.25,.5,.75,1].forEach(f=>{
+    ctx.beginPath();
+    for(let i=0;i<N;i++){
+      const a=Math.PI*2/N*i-Math.PI/2;
+      const px=cx+Math.cos(a)*R*f, py=cy+Math.sin(a)*R*f;
+      i===0?ctx.moveTo(px,py):ctx.lineTo(px,py);
+    }
+    ctx.closePath();
+    ctx.strokeStyle=`rgba(255,255,255,${f===1?.12:.06})`;
+    ctx.lineWidth=f===1?1:.5;
+    ctx.stroke();
+  });
+
+  // Spokes
+  for(let i=0;i<N;i++){
+    const a=Math.PI*2/N*i-Math.PI/2;
+    ctx.beginPath();
+    ctx.moveTo(cx,cy);
+    ctx.lineTo(cx+Math.cos(a)*R, cy+Math.sin(a)*R);
+    ctx.strokeStyle='rgba(255,255,255,.06)';
+    ctx.lineWidth=.5; ctx.stroke();
+  }
+
+  // Data polygon
+  ctx.beginPath();
+  axes.forEach(({val},i)=>{
+    const a=Math.PI*2/N*i-Math.PI/2;
+    const px=cx+Math.cos(a)*R*val, py=cy+Math.sin(a)*R*val;
+    i===0?ctx.moveTo(px,py):ctx.lineTo(px,py);
+  });
+  ctx.closePath();
+  const isVuln = d.label==='vulnerable';
+  const fillColor = isVuln ? 'rgba(255,45,85,.25)' : 'rgba(0,255,179,.2)';
+  const strokeColor = isVuln ? '#FF2D55' : '#00FFB3';
+  ctx.fillStyle=fillColor;
+  ctx.fill();
+  ctx.strokeStyle=strokeColor;
+  ctx.lineWidth=1.5;
+  ctx.stroke();
+
+  // Dots on vertices
+  axes.forEach(({val},i)=>{
+    const a=Math.PI*2/N*i-Math.PI/2;
+    const px=cx+Math.cos(a)*R*val, py=cy+Math.sin(a)*R*val;
+    ctx.beginPath();
+    ctx.arc(px,py,3,0,Math.PI*2);
+    ctx.fillStyle=strokeColor;
+    ctx.fill();
+  });
+
+  // Labels
+  ctx.font='bold 9px "JetBrains Mono",monospace';
+  ctx.fillStyle='rgba(180,210,255,.6)';
+  ctx.textAlign='center';
+  axes.forEach(({label},i)=>{
+    const a=Math.PI*2/N*i-Math.PI/2;
+    const lx=cx+Math.cos(a)*(R+16), ly=cy+Math.sin(a)*(R+16)+3;
+    ctx.fillText(label,lx,ly);
+  });
+}
+
+/* ════════════════════════════════════════════════
+   TOAST
+════════════════════════════════════════════════ */
+let toastTimer;
+function showToast(msg, type='ok'){
+  clearTimeout(toastTimer);
+  toast.textContent = (type==='ok'?'✓ ':'✕ ') + msg;
+  toast.className = `toast ${type} show`;
+  toastTimer = setTimeout(()=>toast.classList.remove('show'), 3800);
+}
+
+/* ════════════════════════════════════════════════
+   UTILS
+════════════════════════════════════════════════ */
+function escHtml(s){
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// Init editor
+updateEditor();
+</script>
+</body>
+</html>
